@@ -1,0 +1,189 @@
+{
+  "id": "energia-datalake",
+  "archived": false,
+  "caseStudy": true,
+  "plate": "./assets/plates/energia-datalake.svg",
+  "year": "2026/1",
+  "title": "Energia & Clima — Data Lake Medalhão (AWS) + Estudo de Caso",
+  "area": "Big Data Analytics & AWS",
+  "stack": "Python, BigQuery, PySpark, AWS S3, AWS Glue, Amazon Athena, Apache Parquet, Power BI",
+  "status": "Concluído",
+  "equipe": "Projeto acadêmico desenvolvido em equipe na PUC Minas (Eixo 4, 2026/1); este estudo reúne artefatos coletivos.",
+  "resumo": "Data Lake em Arquitetura Medalhão na AWS que integra nove anos de dados públicos do ONS, INMET e IBGE (2016 a 2024) em camadas Bronze, Silver e Gold até o painel no Power BI.",
+  "artigo": [
+    {
+      "id": "sec-abertura",
+      "titulo": "1) Por que cruzar clima e operação elétrica na AWS?",
+      "paragrafos": [
+        "No quarto eixo de Tecnologia em Banco de Dados na PUC Minas (2026/1), nossa equipe precisava construir uma arquitetura de Big Data Analytics em nuvem usando dados públicos reais. Escolhemos o setor elétrico brasileiro e colocamos o Operador Nacional do Sistema Elétrico (ONS) como cliente fictício para responder a uma pergunta prática: como o desempenho dos reservatórios, as vazões e as variáveis climáticas influenciam a geração e a demanda de energia no país?",
+        "Embora o planejamento inicial citasse cinco anos (2020 a 2024), o pipeline consolidado integrou nove anos de séries públicas do ONS, INMET e IBGE (2016 a 2024). Coleta em tempo real e modelagem preditiva ficaram fora desta entrega; os modelos de previsão de carga entraram na etapa seguinte, no Eixo 5."
+      ],
+      "figuras": [
+        {
+          "src": "./assets/energia-clima-dashboard-bigdata.png",
+          "alt": "Dashboard de análise integrada de energia e clima entregue na Etapa 5 com cartões de Carga Total (221,19 Mi), Temperatura Média (23,75) e Velocidade Média do Vento (1,95), filtros de data e Estado/Subsistema, série de carga e temperatura, aporte hídrico, balanço hídrico e tabela regional.",
+          "caption": "Visão geral do painel entregue na Etapa 5 (Etapa 5.pbix, página Geral), conectando as camadas do Data Lake AWS ao Power BI."
+        }
+      ]
+    },
+    {
+      "id": "sec-bronze-silver",
+      "titulo": "2) Ingestão multi-cloud na Bronze e limpeza Lean Silver no AWS Glue",
+      "paragrafos": [
+        "Organizamos o bucket no Amazon S3 em camadas (bronze/, silver/ e gold/) e separamos uma pasta metadata/dicionarios/ para os dicionários oficiais das fontes. Na ingestão (bronze/ingestao.py), espelhamos cinco conjuntos Parquet do bucket público do ONS direto entre buckets S3 e trouxemos os diretórios municipais do IBGE e o inventário de estações meteorológicas.",
+        "Para os microdados horários do INMET, evitamos os cabeçalhos ruidosos dos CSVs originais consumindo a tabela tratada no Google BigQuery (basedosdados.br_inmet_bdmep.microdados). Como o AWS CloudShell tem apenas 1 GB de disco local e pouca RAM, o script lê cada ano via Apache Arrow em memória (to_arrow()), grava em io.BytesIO(), envia direto ao S3 e chama gc.collect() antes do próximo ciclo."
+      ],
+      "figurasEsquerda": [
+        {
+          "src": "./assets/energia-clima-arquitetura-medalhao.png",
+          "alt": "Diagrama original da Figura 1 do relatório: fontes ONS e INMET alimentando o AWS Glue, gravando nas camadas Bronze, Silver e Gold do Amazon S3, consultadas pelo Amazon Athena e exibidas no Power BI.",
+          "caption": "Arquitetura do pipeline desenhada no relatório final (Figura 1, pág. 8), unindo ONS e INMET até o consumo no Power BI."
+        }
+      ],
+      "posEsquerda": [
+        "Na camada Silver, o job PySpark silver/silver_glue.py adota o conceito Lean Silver: filtra só as colunas úteis, converte vírgula decimal para ponto, transforma TIME em STRING, ajusta UTC para America/Sao_Paulo e agrega os registros horários para diários em Parquet Snappy particionado por year e month. O job bronze_to_silver rodou em 2 minutos e 18 segundos (pico de 22% de CPU e 11% de memória), seguido pelo Crawler_Silver."
+      ],
+      "lado": {
+        "codigo": {
+          "titulo": "silver/silver_glue.py (trecho)",
+          "html": "<span class=\"tok-cmt\"># Constrói timestamp local a partir de data + hora (UTC)</span>\ndata_col = F.<span class=\"tok-fn\">to_date</span>(F.<span class=\"tok-fn\">col</span>(<span class=\"tok-str\">\"data\"</span>).<span class=\"tok-fn\">cast</span>(<span class=\"tok-str\">\"string\"</span>))\nhora_str = F.<span class=\"tok-fn\">regexp_replace</span>(F.<span class=\"tok-fn\">col</span>(<span class=\"tok-str\">\"hora\"</span>).<span class=\"tok-fn\">cast</span>(<span class=\"tok-str\">\"string\"</span>), <span class=\"tok-str\">r\"\\s*UTC\\s*\"</span>, <span class=\"tok-str\">\"\"</span>)\nhora_ts  = F.<span class=\"tok-fn\">to_timestamp</span>(\n    F.<span class=\"tok-fn\">concat_ws</span>(<span class=\"tok-str\">\" \"</span>, F.<span class=\"tok-fn\">date_format</span>(data_col, <span class=\"tok-str\">\"yyyy-MM-dd\"</span>), hora_str),\n    <span class=\"tok-str\">\"yyyy-MM-dd HH:mm:ss\"</span>,\n)\n\ndf = (\n    df.<span class=\"tok-fn\">withColumn</span>(<span class=\"tok-str\">\"event_timestamp_utc\"</span>, hora_ts)\n      .<span class=\"tok-fn\">withColumn</span>(<span class=\"tok-str\">\"event_timestamp_local\"</span>, F.<span class=\"tok-fn\">from_utc_timestamp</span>(<span class=\"tok-str\">\"event_timestamp_utc\"</span>, TIMEZONE))\n      .<span class=\"tok-fn\">withColumn</span>(<span class=\"tok-str\">\"event_date\"</span>, F.<span class=\"tok-fn\">to_date</span>(<span class=\"tok-str\">\"event_timestamp_local\"</span>))\n)\n\n<span class=\"tok-cmt\"># Agrega horário para diário por estação</span>\ndf = (\n    df.<span class=\"tok-fn\">filter</span>(F.<span class=\"tok-fn\">col</span>(<span class=\"tok-str\">\"event_timestamp_local\"</span>).<span class=\"tok-fn\">isNotNull</span>())\n      .<span class=\"tok-fn\">groupBy</span>(<span class=\"tok-str\">\"id_estacao\"</span>, <span class=\"tok-str\">\"event_date\"</span>)\n      .<span class=\"tok-fn\">agg</span>(\n          F.<span class=\"tok-fn\">sum</span>(<span class=\"tok-str\">\"precipitacao_total\"</span>).<span class=\"tok-fn\">alias</span>(<span class=\"tok-str\">\"precipitacao_total\"</span>),\n          F.<span class=\"tok-fn\">avg</span>(<span class=\"tok-str\">\"radiacao_global\"</span>).<span class=\"tok-fn\">alias</span>(<span class=\"tok-str\">\"radiacao_global\"</span>),\n          F.<span class=\"tok-fn\">avg</span>(<span class=\"tok-str\">\"temperatura_bulbo_hora\"</span>).<span class=\"tok-fn\">alias</span>(<span class=\"tok-str\">\"temperatura_media\"</span>),\n          F.<span class=\"tok-fn\">max</span>(<span class=\"tok-str\">\"temperatura_bulbo_hora\"</span>).<span class=\"tok-fn\">alias</span>(<span class=\"tok-str\">\"temperatura_maxima\"</span>),\n          F.<span class=\"tok-fn\">min</span>(<span class=\"tok-str\">\"temperatura_bulbo_hora\"</span>).<span class=\"tok-fn\">alias</span>(<span class=\"tok-str\">\"temperatura_minima\"</span>),\n          F.<span class=\"tok-fn\">avg</span>(<span class=\"tok-str\">\"vento_velocidade\"</span>).<span class=\"tok-fn\">alias</span>(<span class=\"tok-str\">\"vento_velocidade_media\"</span>),\n      )\n      .<span class=\"tok-fn\">withColumn</span>(<span class=\"tok-str\">\"timezone\"</span>, F.<span class=\"tok-fn\">lit</span>(TIMEZONE))\n)",
+          "caption": "Trecho de process_inmet_microdados em silver/silver_glue.py: conversão de UTC para America/Sao_Paulo e agregação diária antes da escrita em Parquet Snappy."
+        }
+      }
+    },
+    {
+      "id": "sec-gold-athena",
+      "titulo": "3) Constelação de fatos na Gold e backfill anual no Athena",
+      "paragrafos": [
+        "Na camada Gold (db_energia_clima_puc), modelamos uma Constelação de Fatos no Amazon Athena com três dimensões (gold_dim_tempo, gold_dim_localizacao e gold_dim_usina), quatro fatos operacionais e climáticos (gold_fato_clima, gold_fato_geracao, gold_fato_hidrologia e gold_fato_carga) e duas tabelas analíticas avançadas: gold_fato_eficiencia_hidro e gold_bridge_clima_geracao, que pivota geração eólica, solar, hidrelétrica e térmica por estado."
+      ],
+      "bullets": [
+        "Limite de 100 partições: como nove anos mensais somam 108 partições, o Athena recusa criar todas de uma só vez em um único CTAS.",
+        "Padrão Subquery Wrapper: o script gold/backfill_carga_historica.py cria cada tabela fato com CTAS filtrado em 2016 e depois executa INSERT INTO iterativos para cada ano de 2017 a 2024.",
+        "Leitura rápida: com Parquet Snappy particionado, as consultas sobre os nove anos rodaram entre 1,0 e 5,6 segundos no editor do Athena."
+      ],
+      "figurasEsquerda": [
+        {
+          "src": "./assets/energia-clima-athena-queries.png",
+          "alt": "Captura do editor de consultas do Amazon Athena exibindo consultas SELECT e INSERT INTO na camada Gold concluídas entre 1,02 e 5,68 segundos.",
+          "caption": "Histórico de execuções no Amazon Athena (pág. 19 do relatório): SELECTs em torno de 1 segundo e INSERT INTOs anuais em cerca de 5 segundos."
+        }
+      ],
+      "lado": {
+        "codigo": {
+          "titulo": "gold/scripts/08_gold_fato_eficiencia_hidro.sql (trecho)",
+          "html": "<span class=\"tok-kw\">CREATE TABLE</span> db_energia_clima_puc.gold_fato_eficiencia_hidro\n<span class=\"tok-kw\">WITH</span> (\n    format              = <span class=\"tok-str\">'PARQUET'</span>,\n    parquet_compression = <span class=\"tok-str\">'SNAPPY'</span>,\n    external_location   = <span class=\"tok-str\">'s3://projeto-puc-energia-clima-2026-v2/gold/fato_eficiencia_hidro/'</span>,\n    partitioned_by      = <span class=\"tok-fn\">ARRAY</span>[<span class=\"tok-str\">'year'</span>, <span class=\"tok-str\">'month'</span>]\n) <span class=\"tok-kw\">AS</span>\n<span class=\"tok-kw\">SELECT</span>\n    h.event_date,\n    h.nom_subsistema,\n    h.val_vazaoturbinada_total,\n    h.val_vazaoafluente_total,\n    h.val_vazaodefluente_total,\n    h.val_volumeutilcon_medio,\n    g.val_geracao_hidro_mwmed,\n    <span class=\"tok-cmt\">-- Produtividade hídrica (MWmed por m³/s turbinado)</span>\n    <span class=\"tok-kw\">CASE</span>\n        <span class=\"tok-kw\">WHEN</span> h.val_vazaoturbinada_total &gt; <span class=\"tok-num\">0</span>\n        <span class=\"tok-kw\">THEN</span> g.val_geracao_hidro_mwmed / h.val_vazaoturbinada_total\n        <span class=\"tok-kw\">ELSE NULL</span>\n    <span class=\"tok-kw\">END AS</span> eficiencia_mwmed_por_m3s,\n    h.year,\n    h.month\n<span class=\"tok-kw\">FROM</span> hidrologia_agregada h\n<span class=\"tok-kw\">LEFT JOIN</span> geracao_hidro g\n    <span class=\"tok-kw\">ON</span>  h.event_date     = g.event_date\n    <span class=\"tok-kw\">AND</span> h.nom_subsistema = g.nom_subsistema;",
+          "caption": "CTAS da tabela gold_fato_eficiencia_hidro no Amazon Athena, calculando a eficiência hidrelétrica em Parquet Snappy particionado por ano e mês."
+        }
+      },
+      "posFiguras": [
+        {
+          "src": "./assets/energia-clima-modelo-powerbi.png",
+          "alt": "Modelo semântico Power BI com as dimensões gold_dim_tempo, gold_dim_localizacao e gold_dim_usina relacionadas aos fatos de clima, geração, hidrologia, eficiência hidrelétrica e carga.",
+          "caption": "Modelo semântico da camada Gold importado no Power BI (Figura 14 do relatório), preservando a Constelação de Fatos criada no Athena."
+        }
+      ]
+    },
+    {
+      "id": "sec-observabilidade-painel",
+      "titulo": "4) Observabilidade, custos na nuvem e leitura no Power BI",
+      "paragrafos": [
+        "Acompanhamos o comportamento do Data Lake pelo Amazon CloudWatch. Ao final das cargas, o bucket S3 reunia cerca de 19.240 objetos (aproximadamente 11,06 GB) e o custo total do mês analisado foi de US$ 4,52. A maior parte da despesa ficou concentrada no AWS Glue e no CloudWatch durante a fase de desenvolvimento, enquanto S3 e Athena tiveram impacto marginal.",
+        "Com a Gold pronta, conectamos o Power BI via conector ODBC do Amazon Athena (AthenaPUC). O arquivo t1_17192419_Etapa 5.pbix traz uma capa (Principal) e o painel Geral em 1280 × 720 organizado em quatro leituras diretas:"
+      ],
+      "bullets": [
+        "Cartões e filtros no topo: Carga Total (221,19 Mi), Temperatura Média (23,75 °C) e Velocidade Média do Vento (1,95 km/h), com segmentadores de período (01/02/2016 a 30/09/2024) e Estado/Subsistema.",
+        "Carga e temperatura ao longo do tempo: série anual mostrando crescimento gradual da demanda elétrica nos anos recentes com temperatura média relativamente estável.",
+        "Aporte e balanço hídrico: alta do aporte hídrico entre 2021 e 2023 (pico de 60 Mi em 2023) e saldo negativo expressivo no balanço hídrico em 2022 (-2838 Mil).",
+        "Tabela regional: comparação de radiação solar, vento e temperaturas mínima, média e máxima entre regiões, destacando o potencial fotovoltaico do Nordeste."
+      ],
+      "lado": {
+        "figuras": [
+          {
+            "src": "./assets/energia-clima-finops-aws.png",
+            "alt": "Painel de gerenciamento de custos da AWS (Figura 11) mostrando mês atual de US$ 4,52, previsão de US$ 4,54 e gráfico de barras empilhadas por serviço: Glue, S3, CloudWatch, Athena, Key Management Service e Outros.",
+            "caption": "Painel de custos da AWS registrado na entrega (Figura 11, pág. 20): US$ 4,52 no mês analisado, concentrados em Glue e CloudWatch."
+          }
+        ]
+      }
+    },
+    {
+      "id": "sec-proximos-passos",
+      "titulo": "5) Próximos passos",
+      "paragrafos": [
+        "A entrega original de 2026/1 está preservada aqui e a camada Gold construída neste projeto já serviu como base direta para a frente de Machine Learning do Eixo 5 (Energia & Clima: Modelagem Preditiva). Como desdobramentos naturais, mapeamos:"
+      ],
+      "bullets": [
+        "Reaproveitar a camada Gold em novos modelos preditivos além da carga diária, incluindo geração hidrelétrica e reservatórios.",
+        "Automatizar a ingestão incremental para incorporar dados posteriores a 2024 sem reprocessar todo o histórico.",
+        "Publicar uma versão interativa do painel Power BI em ambiente dedicado de demonstração."
+      ]
+    }
+  ],
+  "embedPowerBI": {
+    "titulo": "Painel interativo (Power BI) — espaço reservado",
+    "url": null,
+    "nota": "Espaço reservado para o futuro embed sob demanda via Publish to web (Microsoft 365 E5 Developer). Enquanto a publicação interativa não está ativa, os arquivos originais t1_17192419_Etapa 5.pbix, EIXO4.pbix e EIXO4.pbit seguem disponíveis na seção de downloads abaixo."
+  },
+  "github": "https://github.com/camarajordan/energia-clima-datalake-aws",
+  "githubLabel": "Repositório do projeto →",
+  "demo": null,
+  "downloads": [
+    {
+      "href": "https://github.com/camarajordan/energia-clima-datalake-aws/releases/download/v1.0.0/Analise-Integrada-de-Dados-Climaticos-e-Eletricos-Utilizando-Big-Data-Analytics.pdf",
+      "label": "Etapa 3 — t1_16777591_Análise Integrada de Dados Climáticos e Elétricos Utilizando Big Data Analytics.pdf",
+      "fileName": "Analise-Integrada-de-Dados-Climaticos-e-Eletricos-Utilizando-Big-Data-Analytics.pdf",
+      "kind": "Entrega da etapa",
+      "size": 989490,
+      "external": true
+    },
+    {
+      "href": "https://github.com/camarajordan/energia-clima-datalake-aws/releases/download/v1.0.0/Analise-Integrada-de-Dados-Climaticos-e-Eletricos-Utilizando-Big-Data-Analytics-3.pdf",
+      "label": "Etapa 4 — t1_17004422_Análise Integrada de Dados Climáticos e Elétricos Utilizando Big Data Analytics (3).pdf",
+      "fileName": "Analise-Integrada-de-Dados-Climaticos-e-Eletricos-Utilizando-Big-Data-Analytics-3.pdf",
+      "kind": "Entrega da etapa",
+      "size": 1193159,
+      "external": true
+    },
+    {
+      "href": "https://github.com/camarajordan/energia-clima-datalake-aws/releases/download/v1.0.0/Analise-Integrada-de-Dados-Climaticos-e-Eletricos-Utilizando-Big-Data-Analytics-2.pdf",
+      "label": "Etapa 5 — t1_17192416_Análise Integrada de Dados Climáticos e Elétricos Utilizando Big Data Analytics.pdf",
+      "fileName": "Analise-Integrada-de-Dados-Climaticos-e-Eletricos-Utilizando-Big-Data-Analytics-2.pdf",
+      "kind": "Entrega da etapa",
+      "size": 3416050,
+      "external": true
+    },
+    {
+      "href": "https://github.com/camarajordan/energia-clima-datalake-aws/releases/download/v1.0.0/Etapa-5.pbix",
+      "label": "Etapa 5 — t1_17192419_Etapa 5.pbix",
+      "fileName": "Etapa-5.pbix",
+      "kind": "Entrega da etapa",
+      "size": 76488852,
+      "external": true
+    },
+    {
+      "href": "https://github.com/camarajordan/energia-clima-datalake-aws/releases/download/v1.0.0/EIXO4.pbix",
+      "label": "PBIX adicional — EIXO4.pbix",
+      "fileName": "EIXO4.pbix",
+      "kind": "PBIX/PBIT adicional",
+      "size": 67609318,
+      "external": true
+    },
+    {
+      "href": "https://github.com/camarajordan/energia-clima-datalake-aws/releases/download/v1.0.0/EIXO4.pbit",
+      "label": "Template Power BI — EIXO4.pbit",
+      "fileName": "EIXO4.pbit",
+      "kind": "PBIX/PBIT adicional",
+      "size": 22837,
+      "external": true
+    },
+    {
+      "href": "https://github.com/camarajordan/projeto-puc-energia-clima-2026/archive/refs/heads/main.zip",
+      "label": "Código-fonte completo — repositório do Eixo 4",
+      "fileName": "projeto-puc-energia-clima-2026-main.zip",
+      "kind": "ZIP do GitHub",
+      "size": null,
+      "external": true
+    }
+  ]
+}

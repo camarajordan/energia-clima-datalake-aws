@@ -130,60 +130,66 @@
   "demo": null,
   "downloads": [
     {
-      "href": "https://github.com/camarajordan/energia-clima-datalake-aws/releases/download/v1.0.0/Analise-Integrada-de-Dados-Climaticos-e-Eletricos-Utilizando-Big-Data-Analytics.pdf",
-      "label": "Etapa 3 — t1_16777591_Análise Integrada de Dados Climáticos e Elétricos Utilizando Big Data Analytics.pdf",
-      "fileName": "Analise-Integrada-de-Dados-Climaticos-e-Eletricos-Utilizando-Big-Data-Analytics.pdf",
-      "kind": "Entrega da etapa",
-      "size": 989490,
-      "external": true
-    },
-    {
-      "href": "https://github.com/camarajordan/energia-clima-datalake-aws/releases/download/v1.0.0/Analise-Integrada-de-Dados-Climaticos-e-Eletricos-Utilizando-Big-Data-Analytics-3.pdf",
-      "label": "Etapa 4 — t1_17004422_Análise Integrada de Dados Climáticos e Elétricos Utilizando Big Data Analytics (3).pdf",
-      "fileName": "Analise-Integrada-de-Dados-Climaticos-e-Eletricos-Utilizando-Big-Data-Analytics-3.pdf",
-      "kind": "Entrega da etapa",
-      "size": 1193159,
-      "external": true
-    },
-    {
       "href": "https://github.com/camarajordan/energia-clima-datalake-aws/releases/download/v1.0.0/Analise-Integrada-de-Dados-Climaticos-e-Eletricos-Utilizando-Big-Data-Analytics-2.pdf",
-      "label": "Etapa 5 — t1_17192416_Análise Integrada de Dados Climáticos e Elétricos Utilizando Big Data Analytics.pdf",
+      "label": "Etapa 5 — Documento executivo final (Big Data Analytics)",
       "fileName": "Analise-Integrada-de-Dados-Climaticos-e-Eletricos-Utilizando-Big-Data-Analytics-2.pdf",
-      "kind": "Entrega da etapa",
+      "kind": "Entrega final — Documento executivo",
       "size": 3416050,
       "external": true
     },
     {
-      "href": "https://github.com/camarajordan/energia-clima-datalake-aws/releases/download/v1.0.0/Etapa-5.pbix",
+      "href": null,
+      "label": "Etapa 3 — t1_16777591_Análise Integrada de Dados Climáticos e Elétricos Utilizando Big Data Analytics.pdf",
+      "fileName": "Analise-Integrada-de-Dados-Climaticos-e-Eletricos-Utilizando-Big-Data-Analytics.pdf",
+      "kind": "Entrega da etapa",
+      "size": 989490,
+      "external": true,
+      "requestOnly": true
+    },
+    {
+      "href": null,
+      "label": "Etapa 4 — t1_17004422_Análise Integrada de Dados Climáticos e Elétricos Utilizando Big Data Analytics (3).pdf",
+      "fileName": "Analise-Integrada-de-Dados-Climaticos-e-Eletricos-Utilizando-Big-Data-Analytics-3.pdf",
+      "kind": "Entrega da etapa",
+      "size": 1193159,
+      "external": true,
+      "requestOnly": true
+    },
+    {
+      "href": null,
       "label": "Etapa 5 — t1_17192419_Etapa 5.pbix",
       "fileName": "Etapa-5.pbix",
       "kind": "Entrega da etapa",
       "size": 76488852,
-      "external": true
+      "external": true,
+      "requestOnly": true
     },
     {
-      "href": "https://github.com/camarajordan/energia-clima-datalake-aws/releases/download/v1.0.0/EIXO4.pbix",
+      "href": null,
       "label": "PBIX adicional — EIXO4.pbix",
       "fileName": "EIXO4.pbix",
       "kind": "PBIX/PBIT adicional",
       "size": 67609318,
-      "external": true
+      "external": true,
+      "requestOnly": true
     },
     {
-      "href": "https://github.com/camarajordan/energia-clima-datalake-aws/releases/download/v1.0.0/EIXO4.pbit",
+      "href": null,
       "label": "Template Power BI — EIXO4.pbit",
       "fileName": "EIXO4.pbit",
       "kind": "PBIX/PBIT adicional",
       "size": 22837,
-      "external": true
+      "external": true,
+      "requestOnly": true
     },
     {
-      "href": "https://github.com/camarajordan/projeto-puc-energia-clima-2026/archive/refs/heads/main.zip",
+      "href": null,
       "label": "Código-fonte completo — repositório do Eixo 4",
       "fileName": "projeto-puc-energia-clima-2026-main.zip",
       "kind": "ZIP do GitHub",
       "size": null,
-      "external": true
+      "external": true,
+      "requestOnly": true
     }
   ]
 }
